@@ -128,3 +128,16 @@ select cron.schedule('delete-old-done', '0 3 * * *',
 -- Täglich 07:00 UTC (08:00 MEZ): an Aufgaben erinnern, die heute oder morgen fällig sind.
 select cron.schedule('due-reminders', '0 7 * * *',
   $$select public.call_notify('{"type":"due"}'::jsonb)$$);
+
+-- ===== Anhänge (Fotos, Dateien) =====
+alter table public.tasks add column if not exists attachments jsonb not null default '[]';
+insert into storage.buckets (id, name, public, file_size_limit)
+  values ('attachments', 'attachments', false, 26214400)
+  on conflict (id) do nothing;
+drop policy if exists attachments_members on storage.objects;
+create policy attachments_members on storage.objects for all to authenticated
+  using (bucket_id = 'attachments' and public.my_person() is not null)
+  with check (bucket_id = 'attachments' and public.my_person() is not null);
+-- Täglich 03:30 UTC: Dateien gelöschter Aufgaben entfernen.
+select cron.schedule('cleanup-files', '30 3 * * *',
+  $$select public.call_notify('{"type":"cleanup"}'::jsonb)$$);

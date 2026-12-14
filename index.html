@@ -118,6 +118,19 @@
     </form>
   </dialog>
 
+  <dialog id="files-dlg">
+    <form method="dialog">
+      <h2>Anhänge</h2>
+      <p id="files-title" class="msg"></p>
+      <div id="files-list"></div>
+      <label class="upload primary">📷 Foto oder Datei hinzufügen
+        <input type="file" id="files-input" multiple hidden>
+      </label>
+      <p class="msg small">E-Mails: In der Mail-App als PDF sichern oder einen Screenshot machen und hier anhängen.</p>
+      <div class="actions"><button value="close">Schließen</button></div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" hidden></div>
 
   <script type="module" src="app.js"></script>

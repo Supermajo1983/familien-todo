@@ -79,20 +79,22 @@ function visible() {
   let list = tasks.filter((t) => !done(t) && (tab === "backlog" ? t.lead === "offen" : t.lead !== "offen"));
   if (tab === "board" && who !== "all") list = list.filter((t) => t.lead === who);
   return list.sort((a, b) =>
+    (a.due ?? "9999").localeCompare(b.due ?? "9999") || // ohne Datum ganz unten
     PRIO_ORDER[a.prio] - PRIO_ORDER[b.prio] ||
-    (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
     a.created_at.localeCompare(b.created_at));
 }
 
 function rowHtml(t) {
   const overdue = t.due && t.due < today() && t.status !== "done";
+  const n = t.attachments?.length || 0;
+  const clip = `<button data-act="files">📎 ${n || "Anhang"}</button>`;
   let meta = "";
   if (t.status === "done") {
     const left = Math.max(0, 14 - Math.floor((Date.now() - new Date(t.done_at)) / 864e5));
     meta = `<div class="meta"><span>Erledigt am ${new Date(t.done_at).toLocaleDateString("de")} · wird in ${left} ${left === 1 ? "Tag" : "Tagen"} gelöscht</span>
-      <span><button data-act="reopen">Wieder öffnen</button> <button data-act="delete">Löschen</button></span></div>`;
+      <span>${clip} <button data-act="reopen">Wieder öffnen</button> <button data-act="delete">Löschen</button></span></div>`;
   } else {
-    meta = `<div class="meta"><span>von ${NAMES[t.created_by] ?? "?"}</span><button data-act="delete">Löschen</button></div>`;
+    meta = `<div class="meta"><span>von ${NAMES[t.created_by] ?? "?"}</span><span>${clip} <button data-act="delete">Löschen</button></span></div>`;
   }
   return `<div class="row lead-${t.lead} prio-${t.prio}" data-id="${t.id}">
     <div class="cell cell-title"><span class="lbl">Aufgabe</span><textarea class="title" data-f="title" rows="1">${esc(t.title)}</textarea></div>
@@ -146,7 +148,10 @@ $("#list").addEventListener("click", async (e) => {
   const act = e.target.dataset.act; if (!act) return;
   const id = e.target.closest(".row").dataset.id;
   if (act === "reopen") update(id, { status: "offen" });
+  if (act === "files") openFiles(id);
   if (act === "delete" && confirm("Aufgabe wirklich löschen?")) {
+    const paths = (tasks.find((t) => t.id === id).attachments || []).map((a) => a.path);
+    if (paths.length) await files.remove(paths);
     tasks = tasks.filter((t) => t.id !== id); render();
     const { error } = await sb.from("tasks").delete().eq("id", id);
     if (error) { toast("Löschen fehlgeschlagen"); load(); }
@@ -175,6 +180,49 @@ $("#new-task").addEventListener("close", async () => {
   if (error) return toast("Speichern fehlgeschlagen: " + error.message);
   toast(row.lead === "offen" ? "Im Backlog gespeichert" : `Für ${NAMES[row.lead]} gespeichert`);
   load();
+});
+
+// ---------- Anhänge ----------
+const files = sb.storage.from("attachments");
+let filesTask = null;
+async function openFiles(id) {
+  filesTask = id;
+  await renderFiles();
+  $("#files-dlg").showModal();
+}
+async function renderFiles() {
+  const t = tasks.find((x) => x.id === filesTask);
+  $("#files-title").textContent = t.title;
+  const list = t.attachments || [];
+  if (!list.length) return ($("#files-list").innerHTML = '<p class="msg">Noch keine Anhänge.</p>');
+  const { data: urls } = await files.createSignedUrls(list.map((a) => a.path), 3600);
+  $("#files-list").innerHTML = list.map((a, i) => {
+    const url = urls?.[i]?.signedUrl ?? "#";
+    const preview = a.type?.startsWith("image/") ? `<img src="${url}" alt="">` : `<span class="fileicon">📄</span>`;
+    return `<div class="file"><a href="${url}" target="_blank" rel="noopener">${preview}<span>${esc(a.name)}</span></a>
+      <button type="button" data-path="${esc(a.path)}" aria-label="Anhang löschen">✕</button></div>`;
+  }).join("");
+}
+$("#files-input").onchange = async (e) => {
+  const t = tasks.find((x) => x.id === filesTask);
+  const added = [];
+  toast("Lade hoch…");
+  for (const f of e.target.files) {
+    const path = `${t.id}/${Date.now()}-${f.name.replace(/[^\w.-]+/g, "_")}`;
+    const { error } = await files.upload(path, f, { contentType: f.type });
+    if (error) { toast("Hochladen fehlgeschlagen: " + error.message); continue; }
+    added.push({ path, name: f.name, type: f.type });
+  }
+  e.target.value = "";
+  if (added.length) { await update(t.id, { attachments: [...(t.attachments || []), ...added] }); toast("Angehängt ✓"); }
+  renderFiles();
+};
+$("#files-list").addEventListener("click", async (e) => {
+  const path = e.target.dataset.path; if (!path || !confirm("Anhang löschen?")) return;
+  const t = tasks.find((x) => x.id === filesTask);
+  await files.remove([path]);
+  await update(t.id, { attachments: t.attachments.filter((a) => a.path !== path) });
+  renderFiles();
 });
 
 // ---------- Push ----------

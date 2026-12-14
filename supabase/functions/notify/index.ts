@@ -32,6 +32,20 @@ Deno.serve(async (req) => {
   webpush.setVapidDetails("mailto:noreply@example.com", s.vapid_public, s.vapid_private);
 
   const payload = await req.json();
+  if (payload.type === "cleanup") {
+    // Ordner = Aufgaben-ID; Ordner ohne Aufgabe (gelöscht/abgelaufen) leeren.
+    const bucket = db.storage.from("attachments");
+    const { data: dirs } = await bucket.list("", { limit: 1000 });
+    const { data: ids } = await db.from("tasks").select("id");
+    const alive = new Set(ids!.map((t) => t.id));
+    let removed = 0;
+    for (const d of dirs ?? []) {
+      if (alive.has(d.name)) continue;
+      const { data: fs } = await bucket.list(d.name, { limit: 1000 });
+      if (fs?.length) { await bucket.remove(fs.map((f) => `${d.name}/${f.name}`)); removed += fs.length; }
+    }
+    return Response.json({ removed });
+  }
   const { data: subs, error } = await db.from("push_subs").select("*");
   if (error) throw error;
   const msgs: Msg[] = [];

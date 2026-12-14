@@ -79,3 +79,11 @@ dialog input, dialog select, dialog textarea, .login input { border: 1px solid v
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 20; }
 .pw { display: flex; gap: 8px; flex-wrap: wrap; }
 .pw input { flex: 1; min-width: 200px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 16px; }
+#files-list { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.file { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+.file a { flex: 1; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-width: 0; }
+.file a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; }
+.fileicon { font-size: 32px; width: 56px; text-align: center; }
+label.upload { display: block; text-align: center; padding: 12px; border-radius: 10px; background: var(--ink); color: #fff; cursor: pointer; font-size: 16px; }
+.small { font-size: 13px; }
