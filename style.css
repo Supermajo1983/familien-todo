@@ -49,7 +49,7 @@ input.overdue { color: var(--high); font-weight: 700; }
 /* Handy: Zeilen werden Karten */
 @media (max-width: 900px) {
   .head-row { display: none; }
-  .row { grid-template-columns: repeat(3, 1fr); gap: 4px 8px; padding: 10px; }
+  .row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; padding: 10px; }
   .row .cell-title, .row .cell-comment { grid-column: 1 / -1; }
   .row .cell { display: flex; flex-direction: column; }
   .lbl { display: block; font-size: 11px; color: var(--muted); padding-left: 6px; }
