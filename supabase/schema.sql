@@ -44,7 +44,7 @@ create policy tasks_all on public.tasks for all to authenticated
 
 -- done_at / updated_* / created_by serverseitig setzen.
 create or replace function public.tasks_stamp() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
   if tg_op = 'INSERT' then
     new.created_by := coalesce(public.my_person(), new.created_by);
