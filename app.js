@@ -1,0 +1,226 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY } from "./config.js";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+
+const NAMES = { marco: "Marco", julia: "Julia", offen: "offen" };
+const PRIO_ORDER = { high: 0, medium: 1, low: 2 };
+let me = null;          // 'marco' | 'julia'
+let tasks = [];
+let tab = "board";
+let who = "all";
+
+// ---------- Hilfen ----------
+const today = () => new Date().toLocaleDateString("sv"); // YYYY-MM-DD lokal
+function toast(text) {
+  const t = $("#toast"); t.textContent = text; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.hidden = true), 2500);
+}
+function opts(values, current, labels = {}) {
+  return values.map(([v, l]) => `<option value="${v}"${String(v) === String(current ?? "") ? " selected" : ""}>${labels[v] ?? l}</option>`).join("");
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- Anmeldung ----------
+let loginEmail = "";
+$("#login-email").onsubmit = async (e) => {
+  e.preventDefault();
+  loginEmail = e.target.email.value.trim().toLowerCase();
+  $("#login-msg").textContent = "Sende Code…";
+  const { error } = await sb.auth.signInWithOtp({ email: loginEmail });
+  if (error) return ($("#login-msg").textContent = "Fehler: " + error.message);
+  $("#login-msg").textContent = "";
+  $("#login-email").hidden = true; $("#login-code").hidden = false;
+  $("#login-code").code.focus();
+};
+$("#login-code").onsubmit = async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.verifyOtp({ email: loginEmail, token: e.target.code.value.trim(), type: "email" });
+  if (error) return ($("#login-msg").textContent = "Code stimmt nicht oder ist abgelaufen.");
+  start();
+};
+$("#login-back").onclick = () => { $("#login-code").hidden = true; $("#login-email").hidden = false; };
+$("#logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $("#login").hidden = false; $("#app").hidden = true; return; }
+  const { data: person } = await sb.rpc("my_person");
+  if (!person) {
+    $("#login").hidden = false;
+    $("#login-msg").textContent = "Diese E-Mail-Adresse hat keinen Zugang.";
+    await sb.auth.signOut();
+    return;
+  }
+  me = person;
+  $("#login").hidden = true; $("#app").hidden = false;
+  $("#me-name").textContent = NAMES[me]; $("#me-email").textContent = session.user.email;
+  await load();
+  sb.channel("tasks").on("postgres_changes", { event: "*", schema: "public", table: "tasks" }, load).subscribe();
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && load());
+}
+
+// ---------- Daten ----------
+async function load() {
+  const { data, error } = await sb.from("tasks").select("*");
+  if (error) return toast("Laden fehlgeschlagen: " + error.message);
+  tasks = data;
+  render();
+}
+async function update(id, patch) {
+  const t = tasks.find((x) => x.id === id);
+  Object.assign(t, patch); render();
+  const { error } = await sb.from("tasks").update(patch).eq("id", id);
+  if (error) { toast("Speichern fehlgeschlagen: " + error.message); load(); }
+}
+
+// ---------- Anzeige ----------
+function visible() {
+  const done = (t) => t.status === "done";
+  if (tab === "done") return tasks.filter(done).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? ""));
+  let list = tasks.filter((t) => !done(t) && (tab === "backlog" ? t.lead === "offen" : t.lead !== "offen"));
+  if (tab === "board" && who !== "all") list = list.filter((t) => t.lead === who);
+  return list.sort((a, b) =>
+    PRIO_ORDER[a.prio] - PRIO_ORDER[b.prio] ||
+    (a.due ?? "9999").localeCompare(b.due ?? "9999") ||
+    a.created_at.localeCompare(b.created_at));
+}
+
+function rowHtml(t) {
+  const overdue = t.due && t.due < today() && t.status !== "done";
+  let meta = "";
+  if (t.status === "done") {
+    const left = Math.max(0, 14 - Math.floor((Date.now() - new Date(t.done_at)) / 864e5));
+    meta = `<div class="meta"><span>Erledigt am ${new Date(t.done_at).toLocaleDateString("de")} · wird in ${left} ${left === 1 ? "Tag" : "Tagen"} gelöscht</span>
+      <span><button data-act="reopen">Wieder öffnen</button> <button data-act="delete">Löschen</button></span></div>`;
+  } else {
+    meta = `<div class="meta"><span>von ${NAMES[t.created_by] ?? "?"}</span><button data-act="delete">Löschen</button></div>`;
+  }
+  return `<div class="row lead-${t.lead} prio-${t.prio}" data-id="${t.id}">
+    <div class="cell cell-title"><span class="lbl">Aufgabe</span><textarea class="title" data-f="title" rows="1">${esc(t.title)}</textarea></div>
+    <div class="cell"><span class="lbl">Lead</span><select data-f="lead" class="lead-${t.lead}">${opts([["marco", "Marco"], ["julia", "Julia"], ["offen", "offen"]], t.lead)}</select></div>
+    <div class="cell"><span class="lbl">Prio</span><select data-f="prio" class="prio-${t.prio}">${opts([["high", "high"], ["medium", "medium"], ["low", "low"]], t.prio)}</select></div>
+    <div class="cell"><span class="lbl">Zeit</span><select data-f="effort">${opts([["", "–"], [5, "5"], [15, "15"], [30, "30"], [45, "45"], [60, "60+"]], t.effort)}</select></div>
+    <div class="cell"><span class="lbl">Status</span><select data-f="status">${opts([["offen", "offen"], ["doing", "doing"], ["review", "Review"], ["done", "Done"]], t.status)}</select></div>
+    <div class="cell"><span class="lbl">Fällig</span><input type="date" data-f="due" value="${t.due ?? ""}" class="${overdue ? "overdue" : ""}"></div>
+    <div class="cell cell-comment"><span class="lbl">Kommentar</span><textarea data-f="comment" rows="1" placeholder="Kommentar…">${esc(t.comment)}</textarea></div>
+    ${meta}
+  </div>`;
+}
+
+function render() {
+  const counts = {
+    board: tasks.filter((t) => t.status !== "done" && t.lead !== "offen").length,
+    backlog: tasks.filter((t) => t.status !== "done" && t.lead === "offen").length,
+    done: tasks.filter((t) => t.status === "done").length,
+  };
+  $$(".tabs button").forEach((b) => { b.classList.toggle("active", b.dataset.tab === tab); const c = $(".count", b); if (c) c.textContent = counts[b.dataset.tab] || ""; });
+  $$("#filters button").forEach((b) => b.classList.toggle("active", b.dataset.who === who));
+  $("#filters").hidden = tab !== "board";
+  $("#settings").hidden = tab !== "settings";
+  $("#list").hidden = $("#head-row").hidden = tab === "settings";
+  $("#add").hidden = tab === "settings" || tab === "done";
+  if (tab === "settings") return;
+  // Nicht neu zeichnen, während jemand tippt (sonst springt der Cursor).
+  if (document.activeElement?.closest?.("#list textarea, #list input")) return;
+  const list = visible();
+  const empty = { board: "Keine vergebenen Aufgaben. 🎉", backlog: "Backlog ist leer.", done: "Noch nichts erledigt." }[tab];
+  $("#list").innerHTML = list.length ? list.map(rowHtml).join("") : `<p class="empty">${empty}</p>`;
+}
+
+// Änderungen direkt in der Liste speichern
+$("#list").addEventListener("change", (e) => {
+  const f = e.target.dataset.f; if (!f) return;
+  const id = e.target.closest(".row").dataset.id;
+  let v = e.target.value;
+  if (f === "effort") v = v ? Number(v) : null;
+  if (f === "due" || f === "comment") v = v || null;
+  if (f === "title" && !v.trim()) return load();
+  update(id, { [f]: v });
+  if (f === "status" && v === "done") toast("Erledigt ✓ (unter „Erledigt“)");
+  if (f === "lead" && tab === "backlog" && v !== "offen") toast(`An ${NAMES[v]} vergeben`);
+});
+$("#list").addEventListener("focusout", () => setTimeout(render, 0));
+$("#list").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && e.target.matches("textarea.title")) { e.preventDefault(); e.target.blur(); }
+});
+$("#list").addEventListener("click", async (e) => {
+  const act = e.target.dataset.act; if (!act) return;
+  const id = e.target.closest(".row").dataset.id;
+  if (act === "reopen") update(id, { status: "offen" });
+  if (act === "delete" && confirm("Aufgabe wirklich löschen?")) {
+    tasks = tasks.filter((t) => t.id !== id); render();
+    const { error } = await sb.from("tasks").delete().eq("id", id);
+    if (error) { toast("Löschen fehlgeschlagen"); load(); }
+  }
+});
+
+$$(".tabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; render(); if (tab === "settings") showPush(); }));
+$$("#filters button").forEach((b) => (b.onclick = () => { who = b.dataset.who; render(); }));
+
+// Neue Aufgabe
+$("#add").onclick = () => {
+  const f = $("#new-form"); f.reset();
+  f.lead.value = tab === "board" ? (who === "all" ? me : who) : "offen";
+  $("#new-task").showModal(); f.title.focus();
+};
+$("#new-task").addEventListener("close", async () => {
+  if ($("#new-task").returnValue !== "save") return;
+  const f = $("#new-form");
+  const row = {
+    title: f.title.value.trim(), lead: f.lead.value, prio: f.prio.value,
+    effort: f.effort.value ? Number(f.effort.value) : null,
+    due: f.due.value || null, comment: f.comment.value.trim() || null, created_by: me,
+  };
+  if (!row.title) return;
+  const { error } = await sb.from("tasks").insert(row);
+  if (error) return toast("Speichern fehlgeschlagen: " + error.message);
+  toast(row.lead === "offen" ? "Im Backlog gespeichert" : `Für ${NAMES[row.lead]} gespeichert`);
+  load();
+});
+
+// ---------- Push ----------
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+
+async function currentSub() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function showPush() {
+  const hint = $("#push-hint");
+  if (isIos && !standalone) {
+    hint.textContent = "Auf dem iPhone geht Push nur, wenn die App auf dem Home-Bildschirm liegt: in Safari auf „Teilen“ → „Zum Home-Bildschirm“ tippen und die App von dort öffnen.";
+    $("#push-enable").hidden = true; $("#push-prefs").hidden = true; return;
+  }
+  if (!("PushManager" in window)) { hint.textContent = "Dieser Browser unterstützt keine Push-Nachrichten."; $("#push-enable").hidden = true; return; }
+  const sub = await currentSub();
+  const row = sub && (await sb.from("push_subs").select("*").eq("endpoint", sub.endpoint).maybeSingle()).data;
+  $("#push-enable").hidden = !!row; $("#push-prefs").hidden = !row;
+  hint.textContent = row ? "Push ist auf diesem Gerät aktiv. Wähle, wofür du benachrichtigt wirst:" : "Push ist auf diesem Gerät aus.";
+  if (row) for (const k of ["notify_new", "notify_assigned", "notify_due"]) $(`#push-prefs [name=${k}]`).checked = row[k];
+}
+$("#push-enable").onclick = async () => {
+  if ((await Notification.requestPermission()) !== "granted") return toast("Benachrichtigungen wurden nicht erlaubt.");
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: VAPID_PUBLIC_KEY });
+  const { error } = await sb.from("push_subs").upsert({ endpoint: sub.endpoint, person: me, sub: sub.toJSON() });
+  if (error) return toast("Fehler: " + error.message);
+  toast("Push aktiviert"); showPush();
+};
+$("#push-prefs").addEventListener("change", async (e) => {
+  const sub = await currentSub(); if (!sub) return;
+  const { error } = await sb.from("push_subs").update({ [e.target.name]: e.target.checked }).eq("endpoint", sub.endpoint);
+  toast(error ? "Fehler: " + error.message : "Gespeichert");
+});
+$("#push-disable").onclick = async () => {
+  const sub = await currentSub();
+  if (sub) { await sb.from("push_subs").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); }
+  toast("Push ausgeschaltet"); showPush();
+};
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+start();

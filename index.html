@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Familien-To-dos</title>
+  <meta name="theme-color" content="#1f2937">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="To-dos">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Anmeldung -->
+  <main id="login" class="login" hidden>
+    <h1>Familien-To-dos</h1>
+    <form id="login-email">
+      <label>Deine E-Mail-Adresse
+        <input type="email" name="email" required autocomplete="email" inputmode="email">
+      </label>
+      <button class="primary">Code schicken</button>
+    </form>
+    <form id="login-code" hidden>
+      <p>Wir haben dir einen Code per E-Mail geschickt.</p>
+      <label>Code
+        <input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+      </label>
+      <button class="primary">Anmelden</button>
+      <button type="button" class="link" id="login-back">Andere E-Mail</button>
+    </form>
+    <p id="login-msg" class="msg"></p>
+  </main>
+
+  <!-- App -->
+  <div id="app" hidden>
+    <header>
+      <nav class="tabs" role="tablist">
+        <button data-tab="board" class="active">Aufgaben <span class="count"></span></button>
+        <button data-tab="backlog">Backlog <span class="count"></span></button>
+        <button data-tab="done">Erledigt <span class="count"></span></button>
+        <button data-tab="settings" aria-label="Einstellungen">⚙︎</button>
+      </nav>
+      <div class="filters" id="filters">
+        <button data-who="all" class="active">Alle</button>
+        <button data-who="marco" class="marco">Marco</button>
+        <button data-who="julia" class="julia">Julia</button>
+      </div>
+    </header>
+
+    <div class="head-row" id="head-row">
+      <span>Aufgabe</span><span>Lead</span><span>Prio</span><span>Zeit</span><span>Status</span><span>Fällig</span><span>Kommentar</span>
+    </div>
+    <main id="list"></main>
+
+    <section id="settings" hidden>
+      <h2>Einstellungen</h2>
+      <p>Angemeldet als <b id="me-name"></b> (<span id="me-email"></span>)</p>
+      <h3>Push-Benachrichtigungen auf diesem Gerät</h3>
+      <p id="push-hint" class="msg"></p>
+      <button id="push-enable" class="primary">Push aktivieren</button>
+      <div id="push-prefs" hidden>
+        <label class="toggle"><input type="checkbox" name="notify_new"> Jede neue Aufgabe</label>
+        <label class="toggle"><input type="checkbox" name="notify_assigned"> Wenn mir eine Aufgabe zugewiesen wird</label>
+        <label class="toggle"><input type="checkbox" name="notify_due"> Wenn eine Aufgabe heute oder morgen fällig ist</label>
+        <button id="push-disable" class="link">Push auf diesem Gerät ausschalten</button>
+      </div>
+      <h3>Konto</h3>
+      <button id="logout">Abmelden</button>
+    </section>
+
+    <button id="add" class="fab" aria-label="Neue Aufgabe">+</button>
+  </div>
+
+  <dialog id="new-task">
+    <form method="dialog" id="new-form">
+      <h2>Neue Aufgabe</h2>
+      <label>Was ist zu tun?
+        <textarea name="title" required rows="2"></textarea>
+      </label>
+      <div class="grid2">
+        <label>Lead
+          <select name="lead">
+            <option value="offen">offen (Backlog)</option>
+            <option value="marco">Marco</option>
+            <option value="julia">Julia</option>
+          </select>
+        </label>
+        <label>Priorität
+          <select name="prio">
+            <option value="high">high</option>
+            <option value="medium" selected>medium</option>
+            <option value="low">low</option>
+          </select>
+        </label>
+        <label>Zeit
+          <select name="effort">
+            <option value="">–</option>
+            <option value="5">5 min</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="45">45 min</option>
+            <option value="60">60+ min</option>
+          </select>
+        </label>
+        <label>Fällig (optional)
+          <input type="date" name="due">
+        </label>
+      </div>
+      <label>Kommentar
+        <textarea name="comment" rows="2"></textarea>
+      </label>
+      <div class="actions">
+        <button value="cancel" formnovalidate>Abbrechen</button>
+        <button value="save" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
