@@ -77,3 +77,5 @@ dialog input, dialog select, dialog textarea, .login input { border: 1px solid v
 .login .primary { width: 100%; padding: 12px; }
 
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 20; }
+.pw { display: flex; gap: 8px; flex-wrap: wrap; }
+.pw input { flex: 1; min-width: 200px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 16px; }

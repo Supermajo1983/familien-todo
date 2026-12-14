@@ -24,24 +24,20 @@ function opts(values, current, labels = {}) {
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------- Anmeldung ----------
-let loginEmail = "";
-$("#login-email").onsubmit = async (e) => {
+$("#login-form").onsubmit = async (e) => {
   e.preventDefault();
-  loginEmail = e.target.email.value.trim().toLowerCase();
-  $("#login-msg").textContent = "Sende Code…";
-  const { error } = await sb.auth.signInWithOtp({ email: loginEmail });
-  if (error) return ($("#login-msg").textContent = "Fehler: " + error.message);
+  $("#login-msg").textContent = "Anmelden…";
+  const { error } = await sb.auth.signInWithPassword({ email: e.target.email.value.trim().toLowerCase(), password: e.target.password.value });
+  if (error) return ($("#login-msg").textContent = "E-Mail oder Passwort stimmt nicht.");
   $("#login-msg").textContent = "";
-  $("#login-email").hidden = true; $("#login-code").hidden = false;
-  $("#login-code").code.focus();
-};
-$("#login-code").onsubmit = async (e) => {
-  e.preventDefault();
-  const { error } = await sb.auth.verifyOtp({ email: loginEmail, token: e.target.code.value.trim(), type: "email" });
-  if (error) return ($("#login-msg").textContent = "Code stimmt nicht oder ist abgelaufen.");
   start();
 };
-$("#login-back").onclick = () => { $("#login-code").hidden = true; $("#login-email").hidden = false; };
+$("#pw-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: e.target.password.value });
+  toast(error ? "Fehler: " + error.message : "Passwort geändert");
+  if (!error) e.target.reset();
+};
 $("#logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 async function start() {

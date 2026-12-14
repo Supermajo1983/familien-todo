@@ -17,19 +17,14 @@
   <!-- Anmeldung -->
   <main id="login" class="login" hidden>
     <h1>Familien-To-dos</h1>
-    <form id="login-email">
-      <label>Deine E-Mail-Adresse
-        <input type="email" name="email" required autocomplete="email" inputmode="email">
+    <form id="login-form">
+      <label>E-Mail
+        <input type="email" name="email" required autocomplete="username" inputmode="email">
       </label>
-      <button class="primary">Code schicken</button>
-    </form>
-    <form id="login-code" hidden>
-      <p>Wir haben dir einen Code per E-Mail geschickt.</p>
-      <label>Code
-        <input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+      <label>Passwort
+        <input type="password" name="password" required autocomplete="current-password">
       </label>
       <button class="primary">Anmelden</button>
-      <button type="button" class="link" id="login-back">Andere E-Mail</button>
     </form>
     <p id="login-msg" class="msg"></p>
   </main>
@@ -68,7 +63,11 @@
         <button id="push-disable" class="link">Push auf diesem Gerät ausschalten</button>
       </div>
       <h3>Konto</h3>
-      <button id="logout">Abmelden</button>
+      <form id="pw-form" class="pw">
+        <input type="password" name="password" minlength="8" required placeholder="Neues Passwort (mind. 8 Zeichen)" autocomplete="new-password">
+        <button>Passwort ändern</button>
+      </form>
+      <p><button id="logout">Abmelden</button></p>
     </section>
 
     <button id="add" class="fab" aria-label="Neue Aufgabe">+</button>
