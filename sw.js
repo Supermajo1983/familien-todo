@@ -1,5 +1,5 @@
 // Netz zuerst, Cache als Rückfall: Updates kommen sofort an, Start geht auch offline.
-const CACHE = "todo-v1";
+const CACHE = "todo-v2";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
@@ -13,7 +13,7 @@ self.addEventListener("fetch", (e) => {
 });
 self.addEventListener("push", (e) => {
   const d = e.data ? e.data.json() : { title: "Familien-To-dos" };
-  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "icons/icon-192.png", badge: "icons/icon-192.png" }));
+  e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: "icons/icon-192.png", badge: "icons/badge-96.png" }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
