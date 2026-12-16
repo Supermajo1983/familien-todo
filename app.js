@@ -134,9 +134,12 @@ function render() {
 function renderOverview() {
   const open = tasks.filter((t) => t.status !== "done");
   const groups = ["high", "medium", "low"].map((p) => {
-    const items = open.filter((t) => t.prio === p).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+    const items = open.filter((t) => t.prio === p).sort((a, b) =>
+      (a.due ?? "9999").localeCompare(b.due ?? "9999") ||   // Fälligkeit, ohne Datum zuletzt
+      (a.lead === "offen") - (b.lead === "offen") ||          // bei Gleichstand: zugeteilte zuerst
+      a.created_at.localeCompare(b.created_at));
     if (!items.length) return "";
-    const lis = items.map((t) => `<li class="prio-${p}"><span>${esc(t.title)}</span>${t.lead !== "offen" ? `<span class="who ${t.lead}">${NAMES[t.lead]}</span>` : ""}</li>`).join("");
+    const lis = items.map((t) => `<li class="prio-${p}"><span class="who ${t.lead}">${t.lead !== "offen" ? NAMES[t.lead] : ""}</span><span class="ov-title">${esc(t.title)}</span><span class="ov-due${t.due && t.due < today() ? " overdue" : ""}">${t.due ? new Date(t.due + "T00:00").toLocaleDateString("de", { day: "2-digit", month: "2-digit" }) : ""}</span></li>`).join("");
     return `<h3 class="ov-head prio-${p}">${p}</h3><ul class="overview">${lis}</ul>`;
   }).join("");
   $("#list").innerHTML = groups || `<p class="empty">Keine offenen Aufgaben. 🎉</p>`;

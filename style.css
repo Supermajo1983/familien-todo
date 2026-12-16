@@ -92,10 +92,12 @@ label.upload { display: block; text-align: center; padding: 12px; border-radius:
 .overview { list-style: none; margin: 0; padding: 0; background: #fff; border-radius: 10px; }
 .overview li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
 .overview li:last-child { border-bottom: 0; }
-.overview li::before { content: "•"; color: var(--muted); margin-right: -4px; }
-.overview li.prio-high::before { color: var(--high); }
-.overview li span:first-of-type { flex: 1; }
-.who { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.overview li.prio-high { box-shadow: inset 3px 0 0 var(--high); }
+.ov-title { flex: 1; }
+.ov-due { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.ov-due.overdue { color: var(--high); font-weight: 700; }
+.who { font-size: 13px; font-weight: 600; padding: 2px 0; border-radius: 999px; white-space: nowrap; width: 62px; text-align: center; flex: none; }
+.who.offen { background: none; }
 .who.marco { background: var(--marco-bg); color: #854d0e; }
 .who.julia { background: var(--julia-bg); color: #1e40af; }
 @media (max-width: 480px) { .tabs { gap: 0; } .tabs button { padding: 8px 7px; font-size: 14px; } }
