@@ -98,4 +98,4 @@ label.upload { display: block; text-align: center; padding: 12px; border-radius:
 .who { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
 .who.marco { background: var(--marco-bg); color: #854d0e; }
 .who.julia { background: var(--julia-bg); color: #1e40af; }
-@media (max-width: 480px) { .tabs { gap: 0; } .tabs button { padding: 8px 9px; font-size: 15px; } }
+@media (max-width: 480px) { .tabs { gap: 0; } .tabs button { padding: 8px 7px; font-size: 14px; } }
