@@ -118,14 +118,28 @@ function render() {
   $$("#filters button").forEach((b) => b.classList.toggle("active", b.dataset.who === who));
   $("#filters").hidden = tab !== "board";
   $("#settings").hidden = tab !== "settings";
-  $("#list").hidden = $("#head-row").hidden = tab === "settings";
+  $("#list").hidden = tab === "settings";
+  $("#head-row").hidden = tab === "settings" || tab === "overview";
   $("#add").hidden = tab === "settings" || tab === "done";
   if (tab === "settings") return;
   // Nicht neu zeichnen, während jemand tippt (sonst springt der Cursor).
   if (document.activeElement?.closest?.("#list textarea, #list input")) return;
+  if (tab === "overview") return renderOverview();
   const list = visible();
   const empty = { board: "Keine vergebenen Aufgaben. 🎉", backlog: "Backlog ist leer.", done: "Noch nichts erledigt." }[tab];
   $("#list").innerHTML = list.length ? list.map(rowHtml).join("") : `<p class="empty">${empty}</p>`;
+}
+
+// Übersicht: alle offenen Aufgaben, gruppiert nach Prio, darin nach Fälligkeit.
+function renderOverview() {
+  const open = tasks.filter((t) => t.status !== "done");
+  const groups = ["high", "medium", "low"].map((p) => {
+    const items = open.filter((t) => t.prio === p).sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
+    if (!items.length) return "";
+    const lis = items.map((t) => `<li class="prio-${p}"><span>${esc(t.title)}</span>${t.lead !== "offen" ? `<span class="who ${t.lead}">${NAMES[t.lead]}</span>` : ""}</li>`).join("");
+    return `<h3 class="ov-head prio-${p}">${p}</h3><ul class="overview">${lis}</ul>`;
+  }).join("");
+  $("#list").innerHTML = groups || `<p class="empty">Keine offenen Aufgaben. 🎉</p>`;
 }
 
 // Änderungen direkt in der Liste speichern

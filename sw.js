@@ -1,5 +1,5 @@
 // Netz zuerst, Cache als Rückfall: Updates kommen sofort an, Start geht auch offline.
-const CACHE = "todo-v2";
+const CACHE = "todo-v3";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
